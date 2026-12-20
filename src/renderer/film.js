@@ -24,15 +24,22 @@ export const minFiles = id => find(id).minFiles ?? 8
 export const orientations = id => find(id).orientations ?? ['landscape']
 export { SIZES }
 
-export function frameCount(count, id, track) {
-  return find(id).frameCount(count, track)
+// Templates with `audio: true` need a soundtrack; with `audio: 'optional'` one can be added
+// to time the film to its beats. Templates with `speed: true` can be slowed down.
+export const needsSong = id => find(id).audio === true
+export const takesSong = id => !!find(id).audio
+export const adjustsSpeed = id => !!find(id).speed
+
+export function frameCount(count, id, track, speed = 1) {
+  return find(id).frameCount(count, track, speed)
 }
 
 // Renders the film and returns it as an MP4 blob.
 // report(text) receives progress messages; signal can abort the render.
 // track ({ buffer, duration, beats }) is the soundtrack for templates with audio.
 // orientation ('landscape' or 'portrait') must be one the template supports.
-export async function render(files, year, id, { report = () => {}, signal, track, orientation } = {}) {
+// speed (at most 1) slows down templates that allow it.
+export async function render(files, year, id, { report = () => {}, signal, track, orientation, speed = 1 } = {}) {
   const template = find(id)
   if (!template) throw new InvalidMedia('Choose a valid template.')
   orientation ??= orientations(id)[0]
@@ -40,8 +47,10 @@ export async function render(files, year, id, { report = () => {}, signal, track
   const [W, H] = SIZES[orientation]
   const least = template.minFiles ?? 8
   if (files.length < least || files.length > MAX_FILES) throw new InvalidMedia(`Choose ${least} to ${MAX_FILES} photos or videos.`)
-  if (template.audio && !track) throw new InvalidMedia('Choose a song or video for the soundtrack.')
+  if (template.audio === true && !track) throw new InvalidMedia('Choose a song or video for the soundtrack.')
   // Templates with built-in sound (e.g. an intro clip) supply their own soundtrack.
+  if (!template.audio) track = undefined
+  if (!template.speed) speed = 1
   const sound = template.audio ? track : await template.soundtrack?.()
   if (typeof VideoEncoder === 'undefined' || typeof OffscreenCanvas === 'undefined'
       || !(await canEncodeVideo('avc', { width: W, height: H, bitrate: BITRATE }))) {
@@ -62,18 +71,21 @@ export async function render(files, year, id, { report = () => {}, signal, track
     output.addAudioTrack(audio)
   }
   await output.start()
+  const total = template.frameCount(files.length, track, speed)
+  // The sound stops with the film, fading out if the film ends first.
+  const stop = sound ? Math.min(sound.duration, total / FPS) : 0
+  const fade = stop < sound?.duration - .01 ? Math.min(.5, stop) : 0
   // Audio is added one second ahead of the video so both tracks stay interleaved.
   let queued = 0
   const feed = async until => {
-    while (audio && queued < Math.min(until, sound.duration)) {
-      const end = Math.min(sound.duration, queued + 1)
-      await audio.add(slice(sound.buffer, queued, end))
+    while (audio && queued < Math.min(until, stop)) {
+      const end = Math.min(stop, queued + 1)
+      await audio.add(slice(sound.buffer, queued, end, stop - fade, stop))
       queued = end
     }
   }
 
-  const total = template.frameCount(files.length)
-  const timeline = template.draw(main.context, files, year, report, track)
+  const timeline = template.draw(main.context, files, year, report, track, speed)
   let frame = 0
   try {
     for await (const hold of timeline) {
@@ -95,12 +107,21 @@ export async function render(files, year, id, { report = () => {}, signal, track
   return new Blob([output.target.buffer], { type: 'video/mp4' })
 }
 
-// Copies [from, to) seconds of an AudioBuffer into a new one.
-function slice(buffer, from, to) {
+// Copies [from, to) seconds of an AudioBuffer into a new one, fading out linearly
+// between fadeFrom and fadeTo seconds when they are apart.
+function slice(buffer, from, to, fadeFrom = Infinity, fadeTo = Infinity) {
   const rate = buffer.sampleRate
   const start = Math.round(from * rate)
   const end = Math.min(buffer.length, Math.round(to * rate))
   const part = new AudioBuffer({ length: Math.max(1, end - start), sampleRate: rate, numberOfChannels: buffer.numberOfChannels })
-  for (let c = 0; c < buffer.numberOfChannels; c++) part.copyToChannel(buffer.getChannelData(c).subarray(start, end), c)
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const data = buffer.getChannelData(c).slice(start, end)
+    if (fadeTo > fadeFrom) {
+      for (let i = Math.max(0, Math.round(fadeFrom * rate) - start); i < data.length; i++) {
+        data[i] *= Math.max(0, (fadeTo - (start + i) / rate) / (fadeTo - fadeFrom))
+      }
+    }
+    part.copyToChannel(data, c)
+  }
   return part
 }

@@ -59,3 +59,17 @@ export async function open(files, seconds, thumbnail, report, size = SIZES.lands
     throw error
   }
 }
+
+// `count` start times on every Nth beat (track.every) of a soundtrack, at least `gap` seconds apart.
+// Past the song's last beat they continue at the same spacing.
+export function onBeats(track, count, gap = .3) {
+  const every = Math.max(1, track.every ?? 1)
+  const starts = []
+  for (const [i, t] of track.beats.entries()) {
+    if (starts.length === count) break
+    if (i % every === 0 && t - (starts.at(-1) ?? -Infinity) >= gap) starts.push(t)
+  }
+  const step = Math.max(gap, every * (track.tempo ? 60 / track.tempo : .5))
+  while (starts.length < count) starts.push((starts.at(-1) ?? 0) + step)
+  return starts
+}

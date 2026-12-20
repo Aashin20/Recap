@@ -1,5 +1,5 @@
 // Nested zoom (smooth) — each shot shrinks continuously into the next, year fixed on the left.
-import { Caption, inset, open } from '../common.js'
+import { Caption, inset, onBeats, open } from '../common.js'
 import { FPS, surface } from '../media.js'
 
 const FRAMES = 397
@@ -9,15 +9,34 @@ const ANCHORS = [[.247, .355], [.885, .49], [.236, .775], [.875, .246],
 const STARTS = [-.046, .81, 1.71, 2.60, 3.425, 4.30, 5.17, 6.015]
 // Each file beyond nine adds one pullback of this many frames.
 const EXTRA_FRAMES = 52
+// Seconds one pullback takes at normal speed.
+const PULL = .83
 
-function length(count) {
-  return FRAMES + Math.max(0, count - 9) * EXTRA_FRAMES
+// Pullback start times, pullback length (seconds) and film length (frames).
+// speed below 1 slows the zooms down. With a soundtrack each pullback starts on a beat.
+function plan(count, track, speed = 1) {
+  const slow = 1 / speed
+  const pull = PULL * slow
+  if (track) {
+    const beats = onBeats(track, count)
+    const starts = beats.slice(0, -1)
+    const end = Math.max(beats.at(-1), starts.at(-1) + pull + .3)
+    return { starts, pull, total: Math.round(end * FPS) }
+  }
+  let starts = STARTS.slice(0, count - 1)
+  if (count === 8) {
+    starts = starts.map(s => s * 1.14)
+  } else {
+    for (let i = 1; i < count - 8; i++) starts.push(STARTS.at(-1) + i * EXTRA_FRAMES / FPS)
+  }
+  const total = FRAMES + Math.max(0, count - 9) * EXTRA_FRAMES
+  return { starts: starts.map(s => s * slow), pull, total: Math.round(total * slow) }
 }
 
-function* poses(begin, end, start) {
+function* poses(begin, end, start, pull) {
   for (let f = begin; f < end; f++) {
     const sec = f / FPS
-    const progress = Math.min(1, Math.max(0, (sec - start) / .83))
+    const progress = Math.min(1, Math.max(0, (sec - start) / pull))
     yield [sec, .20 + .80 * (1 - progress) ** 4.6, 1]
   }
 }
@@ -25,23 +44,22 @@ function* poses(begin, end, start) {
 export default {
   id: 'zoom',
   label: 'Year — Nested zoom (smooth)',
-  hint: 'Each shot shrinks smoothly into the next.',
+  hint: 'Each shot shrinks smoothly into the next. Add a song to start each zoom on the beat.',
   orientations: ['landscape', 'portrait'],
+  audio: 'optional',
+  speed: true,
 
-  frameCount: length,
+  frameCount: (count, track, speed) => plan(count, track, speed).total,
 
-  async* draw(context, files, year, report) {
+  async* draw(context, files, year, report, track, speed) {
     // The anchors are fractions of the frame, so the same layout works in 16:9 and 9:16.
     const { width: W, height: H } = context.canvas
-    const sources = await open(files, 2.2, () => false, report, [W, H])
+    const { starts, pull, total } = plan(files.length, track, speed)
+    // Each file is on screen from the pullback that reveals it until the one after it ends.
+    const times = [0, ...starts, total / FPS]
+    const seconds = Math.max(2.2, ...files.map((_, k) => (times[k + 2] ?? times.at(-1)) - times[k]))
+    const sources = await open(files, seconds, () => false, report, [W, H])
     try {
-      let starts = STARTS.slice(0, sources.length - 1)
-      if (files.length === 8) {
-        starts = starts.map(s => s * 1.14)
-      } else {
-        for (let i = 1; i < files.length - 8; i++) starts.push(STARTS.at(-1) + i * EXTRA_FRAMES / FPS)
-      }
-      const total = length(files.length)
       const title = new Caption(context, String(year), 64, 400, Math.round(W * .034))
       const outgoing = surface(W, H)
       const previous = surface(W / 5, H / 5)
@@ -49,11 +67,14 @@ export default {
       // Each pullback is a camera move over the incoming shot. The outgoing
       // window keeps playing and carries its own already-composited inset.
       for (const [k, start] of starts.entries()) {
-        const begin = Math.max(0, Math.round(start * FPS))
+        // The first shot holds full frame until the first pullback starts.
+        const begin = k ? Math.round(start * FPS) : 0
         const end = k + 1 < starts.length ? Math.round(starts[k + 1] * FPS) : total
         const [ax, ay] = ANCHORS[k % ANCHORS.length]
+        // A zoom never runs into the next one: it lands before the next pullback starts.
+        const length = Math.min(pull, (starts[k + 1] ?? Infinity) - start)
         let drawn = false
-        for (const [sec, width, hold] of poses(begin, end, start)) {
+        for (const [sec, width, hold] of poses(begin, end, start, length)) {
           const zoom = width / .20
           const cx = .5 + (ax - .5) * (1 - width) / .8
           const cy = .5 + (ay - .5) * (1 - width) / .8
