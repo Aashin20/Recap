@@ -23,6 +23,8 @@ const least = computed(() => minFiles(template.value))
 // Soundtrack for audio templates: the decoded file, where to start, and its beats.
 const song = shallowRef(null)
 const songStart = ref(0)
+// Beat sync changes to the next shot every Nth beat.
+const beatEvery = ref(1)
 const track = shallowRef(null)
 const reading = ref(false)
 const limit = MAX_FILES
@@ -123,7 +125,7 @@ async function create() {
   try {
     const film = await render(items.value.map(item => item.file), year.value, template.value, {
       signal: controller.signal,
-      track: withAudio.value ? track.value : undefined,
+      track: withAudio.value ? { ...track.value, every: beatEvery.value } : undefined,
       report: text => { stage.value = text },
     })
     result.value = URL.createObjectURL(film)
@@ -198,6 +200,11 @@ onBeforeUnmount(() => {
             <label v-if="song && song.length > MAX_SECONDS">Start at
               <select v-model="songStart" @change="analyse">
                 <option v-for="n in Math.floor((song.length - 1) / 5) + 1" :key="n" :value="(n - 1) * 5">{{ (n - 1) * 5 }} s</option>
+              </select>
+            </label>
+            <label>Change photo
+              <select v-model.number="beatEvery">
+                <option v-for="n in 4" :key="n" :value="n">{{ n === 1 ? 'every beat' : `every ${['', '', '2nd', '3rd', '4th'][n]} beat` }}</option>
               </select>
             </label>
           </div>
