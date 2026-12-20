@@ -31,9 +31,22 @@ async function photo(file, width, height) {
     const sw = Math.min(bitmap.width, Math.round(width / scale))
     const sh = Math.min(bitmap.height, Math.round(height / scale))
     crop = await createImageBitmap(bitmap, (bitmap.width - sw) >> 1, (bitmap.height - sh) >> 1, sw, sh)
-    const { canvas } = surface(width, height)
-    resizer ??= new Pica()
-    await resizer.resize(crop, canvas, { filter: 'lanczos3' })
+    const { canvas, context } = surface(width, height)
+    if (resizer !== false) {
+      try {
+        resizer ??= new Pica()
+        await resizer.resize(crop, canvas, { filter: 'lanczos3' })
+        return canvas
+      } catch (error) {
+        // Pica rejects browsers that add noise to canvas reads (Brave shields,
+        // Firefox resistFingerprinting). Fall back to the browser's own resampler.
+        console.warn('Pica unavailable, using built-in resize', error)
+        resizer = false
+      }
+    }
+    const scaled = await createImageBitmap(crop, { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' })
+    context.drawImage(scaled, 0, 0)
+    scaled.close()
     return canvas
   } finally {
     bitmap.close()
