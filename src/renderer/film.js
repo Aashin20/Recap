@@ -8,7 +8,7 @@ export const TEMPLATES = ['collage', 'zoom', 'zoom_stepped']
 export const MAX_FILES = 15
 const COLLAGE_FRAMES = 474
 const ZOOM_FRAMES = 397
-const BITRATE = 20_000_000
+const BITRATE = 32_000_000
 
 // Centers and widths in the active picture, ordered to balance smaller sets.
 // The last value controls how fast the tile travels out from the title.

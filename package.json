@@ -11,6 +11,7 @@
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "mediabunny": "^1.66.8",
+    "pica": "^10.0.3",
     "vue": "^3.5.47"
   },
   "devDependencies": {

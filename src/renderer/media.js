@@ -1,5 +1,6 @@
 // Center-crop each file to 16:9. Video frames are decoded on demand at 30 fps.
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from 'mediabunny'
+import Pica from 'pica'
 
 export const FPS = 60
 export const WIDTH = 1920
@@ -18,18 +19,25 @@ export function surface(width, height) {
   return { canvas, context }
 }
 
+let resizer
+// Center-crop to 16:9, then resample with Lanczos3 like the original Pillow renderer.
+// Canvas drawImage scaling is noticeably softer.
 async function photo(file, width, height) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  let crop
   try {
     if (bitmap.width * bitmap.height > 50_000_000) throw new InvalidMedia('photo too large')
-    const { canvas, context } = surface(width, height)
     const scale = Math.max(width / bitmap.width, height / bitmap.height)
-    const sw = width / scale
-    const sh = height / scale
-    context.drawImage(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh, 0, 0, width, height)
+    const sw = Math.min(bitmap.width, Math.round(width / scale))
+    const sh = Math.min(bitmap.height, Math.round(height / scale))
+    crop = await createImageBitmap(bitmap, (bitmap.width - sw) >> 1, (bitmap.height - sh) >> 1, sw, sh)
+    const { canvas } = surface(width, height)
+    resizer ??= new Pica()
+    await resizer.resize(crop, canvas, { filter: 'lanczos3' })
     return canvas
   } finally {
     bitmap.close()
+    crop?.close()
   }
 }
 

@@ -1,6 +1,6 @@
 # Recap
 
-Create silent 16:9 recaps from photos and videos, entirely in the browser. Vue handles selection, ordering, preview and download. The renderer in `src/renderer` draws each frame on a canvas and encodes the film with WebCodecs through [Mediabunny](https://mediabunny.dev). Nothing is uploaded and there is no server-side code.
+Create silent 16:9 recaps from photos and videos, entirely in the browser. Vue handles selection, ordering, preview and download. The renderer in `src/renderer` draws each frame on a canvas and encodes the film with WebCodecs through [Mediabunny](https://mediabunny.dev). Photos are resized with Lanczos3 via [pica](https://github.com/nodeca/pica). Nothing is uploaded and there is no server-side code.
 
 ## Run
 
