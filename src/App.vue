@@ -47,6 +47,8 @@ const limit = MAX_FILES
 const remaining = computed(() => limit - items.value.length)
 const ready = computed(() => items.value.length >= least.value && items.value.length <= limit && (!songRequired.value || !!track.value))
 const formats = '.jpg,.jpeg,.png,.webp,.mov,.mp4,.m4v,.webm'
+const selectedTemplate = computed(() => TEMPLATES.find(t => t.id === template.value))
+const outputLabel = computed(() => selectedTemplate.value?.width === 1080 ? '1080 × 1920 MP4' : '1920 × 1080 MP4')
 const duration = computed(() => {
   const count = Math.max(least.value, items.value.length)
   const beats = withAudio.value ? { ...track.value, every: beatEvery.value } : undefined
@@ -55,6 +57,8 @@ const duration = computed(() => {
 const details = computed(() => [['photos', `${least.value}–${limit} files`], ['clock', duration.value], ['square', FORMATS[orientation.value]],
   withAudio.value || songRequired.value ? ['music', track.value?.tempo ? `${track.value.tempo} BPM soundtrack` : 'Your soundtrack']
     : builtInSound.value ? ['music', 'Intro sound'] : ['silent', 'No audio']])
+const details = computed(() => [['photos', `${least.value}–${limit} files`], ['clock', duration.value], ['square', selectedTemplate.value?.width === 1080 ? '9:16 portrait' : '16:9 landscape'],
+  withAudio.value ? ['music', track.value?.tempo ? `${track.value.tempo} BPM soundtrack` : 'Your soundtrack'] : ['silent', 'No audio']])
 let controller
 
 function select(files) {
@@ -183,6 +187,8 @@ onBeforeUnmount(() => {
       <h1>Your <em>{{ year }} recap</em></h1>
       <video class="result" :class="orientation" :src="result" controls playsinline loop preload="auto"></video>
       <p class="export">{{ size }} MP4 · {{ withAudio ? 'Cut to your soundtrack' : builtInSound ? 'With intro sound' : 'Silent · Ready for your own music' }}</p>
+      <video class="result" :src="result" controls playsinline loop preload="auto"></video>
+      <p class="export">{{ withAudio ? `${outputLabel} · Cut to your soundtrack` : `${outputLabel} · Silent · Ready for your own music` }}</p>
       <div class="actions">
         <button class="plain" @click="edit">Edit files</button>
         <a class="primary" :href="result" :download="`recap-${year}.mp4`"><Icon name="download"/>Download MP4</a>
@@ -285,6 +291,7 @@ onBeforeUnmount(() => {
       <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look, in 16:9 landscape or 9:16 portrait. Lower the zoom speed for slower transitions, or add a song to start each zoom on the beat; the film then keeps the song, fading out when the last zoom ends. Beat sync takes 2–15 files plus a song or video, uses up to 30 seconds of its audio and cuts on the beat. Netflix plays the intro, then your first four files become profiles, the fifth is the title page and the rest play as the episode.</p>
       <h3>Create and save</h3>
       <p>Preview the result, then download the MP4: 1920 × 1080, or 1080 × 1920 in portrait. Beat sync films and zooms with a song include the soundtrack and Netflix keeps its intro sound; the others are silent so you can add your own music later.</p>
+      <p>Preview the result, then download the selected MP4 format. Globe films are 1080 × 1920; other films are 1920 × 1080. Beat sync films include the soundtrack; the others are silent so you can add your own music later.</p>
       <button class="primary" @click="help.close()">Got it</button>
     </article>
   </dialog>

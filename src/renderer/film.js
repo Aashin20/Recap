@@ -8,10 +8,11 @@ import collage from './templates/collage.js'
 import zoom from './templates/zoom.js'
 import zoomStepped from './templates/zoom-stepped.js'
 import binge from './templates/binge.js'
+import globe from './templates/globe.js'
 
 export { InvalidMedia }
 // The first template is the default.
-export const TEMPLATES = [collage, zoom, zoomStepped, beatSync, binge]
+export const TEMPLATES = [collage, zoom, zoomStepped, beatSync, binge, globe]
 export const MAX_FILES = 15
 const BITRATE = 32_000_000
 const AUDIO_BITRATE = 192_000
@@ -32,6 +33,15 @@ export const adjustsSpeed = id => !!find(id).speed
 
 export function frameCount(count, id, track, speed = 1) {
   return find(id).frameCount(count, track, speed)
+function outputSize(template) {
+  return {
+    width: template.width ?? W,
+    height: template.height ?? H,
+  }
+}
+
+export function frameCount(count, id, track) {
+  return find(id).frameCount(count, track)
 }
 
 // Renders the film and returns it as an MP4 blob.
@@ -52,13 +62,15 @@ export async function render(files, year, id, { report = () => {}, signal, track
   if (!template.audio) track = undefined
   if (!template.speed) speed = 1
   const sound = template.audio ? track : await template.soundtrack?.()
+  if (template.audio && !track) throw new InvalidMedia('Choose a song or video for the soundtrack.')
+  const { width, height } = outputSize(template)
   if (typeof VideoEncoder === 'undefined' || typeof OffscreenCanvas === 'undefined'
-      || !(await canEncodeVideo('avc', { width: W, height: H, bitrate: BITRATE }))) {
+      || !(await canEncodeVideo('avc', { width, height, bitrate: BITRATE }))) {
     throw new InvalidMedia('This browser cannot encode H.264 video. Use a current version of Chrome, Edge or Safari.')
   }
   await loadFont()
 
-  const main = surface(W, H)
+  const main = surface(width, height)
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })
   const video = new CanvasSource(main.canvas, { codec: 'avc', bitrate: BITRATE, keyFrameInterval: 2 })
   output.addVideoTrack(video, { frameRate: FPS })
