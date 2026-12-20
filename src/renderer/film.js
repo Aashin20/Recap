@@ -7,10 +7,11 @@ import beatSync from './templates/beat-sync.js'
 import collage from './templates/collage.js'
 import zoom from './templates/zoom.js'
 import zoomStepped from './templates/zoom-stepped.js'
+import binge from './templates/binge.js'
 
 export { InvalidMedia }
 // The first template is the default.
-export const TEMPLATES = [collage, zoom, zoomStepped, beatSync]
+export const TEMPLATES = [collage, zoom, zoomStepped, beatSync, binge]
 export const MAX_FILES = 15
 const BITRATE = 32_000_000
 const AUDIO_BITRATE = 192_000
