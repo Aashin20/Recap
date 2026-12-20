@@ -33,6 +33,8 @@ export async function render(files, year, id, { report = () => {}, signal, track
   const least = template.minFiles ?? 8
   if (files.length < least || files.length > MAX_FILES) throw new InvalidMedia(`Choose ${least} to ${MAX_FILES} photos or videos.`)
   if (template.audio && !track) throw new InvalidMedia('Choose a song or video for the soundtrack.')
+  // Templates with built-in sound (e.g. an intro clip) supply their own soundtrack.
+  const sound = template.audio ? track : await template.soundtrack?.()
   if (typeof VideoEncoder === 'undefined' || typeof OffscreenCanvas === 'undefined'
       || !(await canEncodeVideo('avc', { width: W, height: H, bitrate: BITRATE }))) {
     throw new InvalidMedia('This browser cannot encode H.264 video. Use a current version of Chrome, Edge or Safari.')
@@ -44,8 +46,8 @@ export async function render(files, year, id, { report = () => {}, signal, track
   const video = new CanvasSource(main.canvas, { codec: 'avc', bitrate: BITRATE, keyFrameInterval: 2 })
   output.addVideoTrack(video, { frameRate: FPS })
   let audio = null
-  if (template.audio) {
-    const options = { numberOfChannels: track.buffer.numberOfChannels, sampleRate: track.buffer.sampleRate, bitrate: AUDIO_BITRATE }
+  if (sound) {
+    const options = { numberOfChannels: sound.buffer.numberOfChannels, sampleRate: sound.buffer.sampleRate, bitrate: AUDIO_BITRATE }
     const codec = await getFirstEncodableAudioCodec(['aac', 'opus'], options)
     if (!codec) throw new InvalidMedia('This browser cannot encode audio. Use a current version of Chrome, Edge or Safari.')
     audio = new AudioBufferSource({ codec, bitrate: AUDIO_BITRATE })
@@ -55,9 +57,9 @@ export async function render(files, year, id, { report = () => {}, signal, track
   // Audio is added one second ahead of the video so both tracks stay interleaved.
   let queued = 0
   const feed = async until => {
-    while (audio && queued < Math.min(until, track.duration)) {
-      const end = Math.min(track.duration, queued + 1)
-      await audio.add(slice(track.buffer, queued, end))
+    while (audio && queued < Math.min(until, sound.duration)) {
+      const end = Math.min(sound.duration, queued + 1)
+      await audio.add(slice(sound.buffer, queued, end))
       queued = end
     }
   }

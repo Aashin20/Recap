@@ -19,6 +19,8 @@ const error = ref('')
 const template = ref(TEMPLATES[0].id)
 const hint = computed(() => TEMPLATES.find(t => t.id === template.value).hint)
 const withAudio = computed(() => !!TEMPLATES.find(t => t.id === template.value).audio)
+// Templates that bring their own sound, like the Netflix intro.
+const builtInSound = computed(() => !!TEMPLATES.find(t => t.id === template.value).soundtrack)
 const least = computed(() => minFiles(template.value))
 // Soundtrack for audio templates: the decoded file, where to start, and its beats.
 const song = shallowRef(null)
@@ -36,7 +38,7 @@ const duration = computed(() => {
   return (frameCount(count, template.value, track.value) / 60).toFixed(1) + ' seconds'
 })
 const details = computed(() => [['photos', `${least.value}–${limit} files`], ['clock', duration.value], ['square', '16:9 landscape'],
-  withAudio.value ? ['music', track.value?.tempo ? `${track.value.tempo} BPM soundtrack` : 'Your soundtrack'] : ['silent', 'No audio']])
+  withAudio.value ? ['music', track.value?.tempo ? `${track.value.tempo} BPM soundtrack` : 'Your soundtrack'] : builtInSound.value ? ['music', 'Intro sound'] : ['silent', 'No audio']])
 let controller
 
 function select(files) {
@@ -156,7 +158,7 @@ onBeforeUnmount(() => {
     <template v-if="result">
       <h1>Your <em>{{ year }} recap</em></h1>
       <video class="result" :src="result" controls playsinline loop preload="auto"></video>
-      <p class="export">{{ withAudio ? '1920 × 1080 MP4 · Cut to your soundtrack' : '1920 × 1080 MP4 · Silent · Ready for your own music' }}</p>
+      <p class="export">{{ withAudio ? '1920 × 1080 MP4 · Cut to your soundtrack' : builtInSound ? '1920 × 1080 MP4 · With intro sound' : '1920 × 1080 MP4 · Silent · Ready for your own music' }}</p>
       <div class="actions">
         <button class="plain" @click="edit">Edit files</button>
         <a class="primary" :href="result" :download="`recap-${year}.mp4`"><Icon name="download"/>Download MP4</a>
@@ -246,7 +248,7 @@ onBeforeUnmount(() => {
       <h3>Set the order and year</h3>
       <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look. Beat sync takes 2–15 files plus a song or video, uses up to 30 seconds of its audio and cuts on the beat. Netflix plays the intro, then your first four files become profiles, the fifth is the title page and the rest play as the episode.</p>
       <h3>Create and save</h3>
-      <p>Preview the result, then download the 1920 × 1080 MP4. Beat sync films include the soundtrack; the others are silent so you can add your own music later.</p>
+      <p>Preview the result, then download the 1920 × 1080 MP4. Beat sync films include the soundtrack and Netflix keeps its intro sound; the others are silent so you can add your own music later.</p>
       <button class="primary" @click="help.close()">Got it</button>
     </article>
   </dialog>

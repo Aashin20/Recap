@@ -3,6 +3,13 @@
 import { open } from '../common.js'
 import { FPS, HEIGHT as H, Source, WIDTH as W } from '../media.js'
 import introUrl from '../../assets/netflix_intro.mp4?url'
+import { decode } from '../beats.js'
+
+let introBlob
+async function introFile() {
+  introBlob ??= await (await fetch(introUrl)).blob()
+  return new File([introBlob], 'netflix_intro.mp4', { type: 'video/mp4' })
+}
 
 const FONT = '"Recap Render"'
 const RED = '#f03a47'
@@ -321,12 +328,17 @@ export default {
 
   frameCount: length,
 
+  // The intro clip's own sound plays over its first seconds; the rest is silent.
+  async soundtrack() {
+    const buffer = await decode(await introFile())
+    return { buffer, duration: buffer.duration }
+  },
+
   async* draw(context, files, year, report) {
     const sources = await open(files, 3.2, i => i < 4, report)
     let clip
     try {
-      const blob = await (await fetch(introUrl)).blob()
-      clip = await Source.open(new File([blob], 'netflix_intro.mp4', { type: 'video/mp4' }), 0, INTRO_SECONDS)
+      clip = await Source.open(await introFile(), 0, INTRO_SECONDS)
       const shots = Math.max(1, sources.length - FIRST_SHOT)
       const play = (shots * SHOT + END) / FPS
       const total = length(files.length)
