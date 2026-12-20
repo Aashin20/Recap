@@ -1,10 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, markRaw, onBeforeUnmount, ref, shallowRef } from 'vue'
 import Icon from './Icon.vue'
 import MediaArt from './MediaArt.vue'
-import { InvalidMedia, MAX_FILES, TEMPLATES, frameCount, render } from './renderer/film.js'
+import { InvalidMedia, MAX_FILES, TEMPLATES, frameCount, minFiles, render } from './renderer/film.js'
+import { AUDIO, MAX_SECONDS, decode, prepare } from './renderer/beats.js'
 
 const input = ref(null)
+const songInput = ref(null)
 const help = ref(null)
 const dragging = ref(false)
 const items = ref([])
@@ -16,15 +18,23 @@ const stage = ref('')
 const error = ref('')
 const template = ref(TEMPLATES[0].id)
 const hint = computed(() => TEMPLATES.find(t => t.id === template.value).hint)
+const withAudio = computed(() => !!TEMPLATES.find(t => t.id === template.value).audio)
+const least = computed(() => minFiles(template.value))
+// Soundtrack for audio templates: the decoded file, where to start, and its beats.
+const song = shallowRef(null)
+const songStart = ref(0)
+const track = shallowRef(null)
+const reading = ref(false)
 const limit = MAX_FILES
 const remaining = computed(() => limit - items.value.length)
-const ready = computed(() => items.value.length >= 8 && items.value.length <= limit)
+const ready = computed(() => items.value.length >= least.value && items.value.length <= limit && (!withAudio.value || !!track.value))
 const formats = '.jpg,.jpeg,.png,.webp,.mov,.mp4,.m4v,.webm'
 const duration = computed(() => {
-  const count = Math.max(8, items.value.length)
-  return (frameCount(count, template.value) / 60).toFixed(1) + ' seconds'
+  const count = Math.max(least.value, items.value.length)
+  return (frameCount(count, template.value, track.value) / 60).toFixed(1) + ' seconds'
 })
-const details = computed(() => [['photos', `8–${limit} files`], ['clock', duration.value], ['square', '16:9 landscape'], ['silent', 'No audio']])
+const details = computed(() => [['photos', `${least.value}–${limit} files`], ['clock', duration.value], ['square', '16:9 landscape'],
+  withAudio.value ? ['music', track.value?.tempo ? `${track.value.tempo} BPM soundtrack` : 'Your soundtrack'] : ['silent', 'No audio']])
 let controller
 
 function select(files) {
@@ -49,6 +59,39 @@ function select(files) {
   items.value.push(...chosen.map(file => ({
     file, url: URL.createObjectURL(file), video: /\.(mp4|mov|m4v|webm)$/i.test(file.name),
   })))
+}
+
+async function chooseSong(files) {
+  const file = files[0]
+  songInput.value.value = ''
+  if (!file || busy.value || reading.value) return
+  error.value = ''
+  if (!file.size || !AUDIO.includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase())) {
+    error.value = 'Choose an MP3, M4A, AAC, WAV, OGG, Opus, FLAC, MP4, MOV or WebM file for the soundtrack.'
+    return
+  }
+  reading.value = true
+  try {
+    const decoded = markRaw(await decode(file))
+    song.value = { name: file.name, decoded, length: decoded.duration }
+    songStart.value = 0
+    analyse()
+  } catch (failure) {
+    console.error(failure)
+    error.value = failure instanceof InvalidMedia ? failure.message : 'Could not read the soundtrack. Choose another file.'
+  } finally {
+    reading.value = false
+  }
+}
+
+function analyse() {
+  if (!song.value) return
+  try {
+    track.value = markRaw(prepare(song.value.decoded, Number(songStart.value) || 0))
+  } catch (failure) {
+    track.value = null
+    error.value = failure instanceof InvalidMedia ? failure.message : 'Could not find the beats in this soundtrack.'
+  }
 }
 
 function move(index, delta) {
@@ -80,6 +123,7 @@ async function create() {
   try {
     const film = await render(items.value.map(item => item.file), year.value, template.value, {
       signal: controller.signal,
+      track: withAudio.value ? track.value : undefined,
       report: text => { stage.value = text },
     })
     result.value = URL.createObjectURL(film)
@@ -106,10 +150,11 @@ onBeforeUnmount(() => {
 
   <main :class="{ compact: items.length }">
     <input ref="input" type="file" multiple :accept="formats" hidden @change="select($event.target.files)">
+    <input ref="songInput" type="file" :accept="AUDIO.join(',')" hidden @change="chooseSong($event.target.files)">
     <template v-if="result">
       <h1>Your <em>{{ year }} recap</em></h1>
       <video class="result" :src="result" controls playsinline loop preload="auto"></video>
-      <p class="export">1920 × 1080 MP4 · Silent · Ready for your own music</p>
+      <p class="export">{{ withAudio ? '1920 × 1080 MP4 · Cut to your soundtrack' : '1920 × 1080 MP4 · Silent · Ready for your own music' }}</p>
       <div class="actions">
         <button class="plain" @click="edit">Edit files</button>
         <a class="primary" :href="result" :download="`recap-${year}.mp4`"><Icon name="download"/>Download MP4</a>
@@ -147,6 +192,15 @@ onBeforeUnmount(() => {
             </label>
           </div>
           <p class="hint">{{ hint }}</p>
+          <div v-if="withAudio" class="selection">
+            <button class="plain" :disabled="reading" @click="songInput.click()"><Icon name="music" :size="18"/>
+              {{ reading ? 'Finding the beats…' : song ? song.name : 'Choose a song or video for the soundtrack' }}</button>
+            <label v-if="song && song.length > MAX_SECONDS">Start at
+              <select v-model="songStart" @change="analyse">
+                <option v-for="n in Math.floor((song.length - 1) / 5) + 1" :key="n" :value="(n - 1) * 5">{{ (n - 1) * 5 }} s</option>
+              </select>
+            </label>
+          </div>
           <div class="grid">
             <div v-for="(item, index) in items" :key="item.url" class="tile" :title="item.file.name">
               <video v-if="item.video" :src="item.url + '#t=0.05'" muted playsinline preload="metadata"></video>
@@ -159,11 +213,11 @@ onBeforeUnmount(() => {
                 <button :disabled="index === items.length - 1" :aria-label="`Move file ${index+1} later`" @click="move(index, 1)"><Icon name="right" :size="16"/></button>
               </div>
             </div>
-            <button v-for="n in Math.min(remaining, Math.max(1, 8 - items.length))" :key="n" class="empty" aria-label="Add files" @click="input.click()"><Icon name="plus" :size="24"/></button>
+            <button v-for="n in Math.min(remaining, Math.max(1, least - items.length))" :key="n" class="empty" aria-label="Add files" @click="input.click()"><Icon name="plus" :size="24"/></button>
           </div>
           <div class="actions">
             <button class="plain" @click="reset">Clear all</button>
-            <button v-if="items.length < 8" class="primary" @click="input.click()"><Icon name="plus"/>Add files</button>
+            <button v-if="items.length < least" class="primary" @click="input.click()"><Icon name="plus"/>Add files</button>
             <button v-if="ready" class="primary" @click="create"><Icon name="spark"/>Create recap</button>
           </div>
         </div>
@@ -183,9 +237,9 @@ onBeforeUnmount(() => {
       <h3>Choose your moments</h3>
       <p>Mix photos and videos up to 512 MB total. Each shot is zoomed and center-cropped to fill 16:9. Short videos loop.</p>
       <h3>Set the order and year</h3>
-      <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look.</p>
+      <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look. Beat sync takes 2–15 files plus a song or video, uses up to 30 seconds of its audio and cuts on the beat.</p>
       <h3>Create and save</h3>
-      <p>Preview the result, then download the silent 1920 × 1080 MP4 to add your own music later.</p>
+      <p>Preview the result, then download the 1920 × 1080 MP4. Beat sync films include the soundtrack; the others are silent so you can add your own music later.</p>
       <button class="primary" @click="help.close()">Got it</button>
     </article>
   </dialog>
