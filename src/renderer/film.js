@@ -6,10 +6,11 @@ import { FPS, HEIGHT as H, InvalidMedia, WIDTH as W, surface } from './media.js'
 import collage from './templates/collage.js'
 import zoom from './templates/zoom.js'
 import zoomStepped from './templates/zoom-stepped.js'
+import binge from './templates/binge.js'
 
 export { InvalidMedia }
 // The first template is the default.
-export const TEMPLATES = [collage, zoom, zoomStepped]
+export const TEMPLATES = [collage, zoom, zoomStepped, binge]
 export const MAX_FILES = 15
 const BITRATE = 32_000_000
 

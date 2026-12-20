@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
       <h3>Choose your moments</h3>
       <p>Mix photos and videos up to 512 MB total. Each shot is zoomed and center-cropped to fill 16:9. Short videos loop.</p>
       <h3>Set the order and year</h3>
-      <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look.</p>
+      <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look. Binge opens like a streaming show: your first four files become profiles, the fifth is the title page and the rest play as the episode.</p>
       <h3>Create and save</h3>
       <p>Preview the result, then download the silent 1920 × 1080 MP4 to add your own music later.</p>
       <button class="primary" @click="help.close()">Got it</button>
