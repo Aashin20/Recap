@@ -1,6 +1,6 @@
 // Nested zoom (reference) — six held poses per pullback, about seven visual updates per second.
 import { Caption, inset, open } from '../common.js'
-import { FPS, HEIGHT as H, WIDTH as W, surface } from '../media.js'
+import { FPS, surface } from '../media.js'
 
 const FRAMES = 397
 // Final inset centers for the successive pullbacks in the reference.
@@ -29,17 +29,20 @@ export default {
   id: 'zoom_stepped',
   label: 'Year — Nested zoom (reference)',
   hint: 'Stepped motion at about 7 frames per second. Use 9 files to match the reference length.',
+  orientations: ['landscape', 'portrait'],
 
   frameCount: length,
 
   async* draw(context, files, year, report) {
-    const sources = await open(files, 2.2, () => false, report)
+    // The anchors are fractions of the frame, so the same layout works in 16:9 and 9:16.
+    const { width: W, height: H } = context.canvas
+    const sources = await open(files, 2.2, () => false, report, [W, H])
     try {
       const starts = [0, ...Array.from({ length: files.length - 2 }, (_, i) => (46 + EXTRA_FRAMES * i) / FPS)]
       const total = length(files.length)
       const title = new Caption(context, String(year), 64, 400, Math.round(W * .034))
       const outgoing = surface(W, H)
-      const previous = surface(384, 216)
+      const previous = surface(W / 5, H / 5)
       let hasPrevious = false
       // Each pullback is a camera move over the incoming shot. The outgoing
       // window keeps playing and carries its own already-composited inset.
@@ -64,7 +67,7 @@ export default {
           yield hold
         }
         if (drawn) {
-          previous.context.drawImage(outgoing.canvas, 0, 0, 384, 216)
+          previous.context.drawImage(outgoing.canvas, 0, 0, W / 5, H / 5)
           hasPrevious = true
         }
       }

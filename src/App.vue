@@ -2,7 +2,7 @@
 import { computed, markRaw, onBeforeUnmount, ref, shallowRef } from 'vue'
 import Icon from './Icon.vue'
 import MediaArt from './MediaArt.vue'
-import { InvalidMedia, MAX_FILES, TEMPLATES, frameCount, minFiles, render } from './renderer/film.js'
+import { InvalidMedia, MAX_FILES, SIZES, TEMPLATES, frameCount, minFiles, orientations, render } from './renderer/film.js'
 import { AUDIO, MAX_SECONDS, decode, prepare } from './renderer/beats.js'
 
 const input = ref(null)
@@ -22,6 +22,12 @@ const withAudio = computed(() => !!TEMPLATES.find(t => t.id === template.value).
 // Templates that bring their own sound, like the Netflix intro.
 const builtInSound = computed(() => !!TEMPLATES.find(t => t.id === template.value).soundtrack)
 const least = computed(() => minFiles(template.value))
+// 16:9 or 9:16, for templates that offer both.
+const FORMATS = { landscape: '16:9 landscape', portrait: '9:16 portrait' }
+const choices = computed(() => orientations(template.value))
+const chosenOrientation = ref('landscape')
+const orientation = computed(() => choices.value.includes(chosenOrientation.value) ? chosenOrientation.value : choices.value[0])
+const size = computed(() => SIZES[orientation.value].join(' × '))
 // Soundtrack for audio templates: the decoded file, where to start, and its beats.
 const song = shallowRef(null)
 const songStart = ref(0)
@@ -37,7 +43,7 @@ const duration = computed(() => {
   const count = Math.max(least.value, items.value.length)
   return (frameCount(count, template.value, track.value) / 60).toFixed(1) + ' seconds'
 })
-const details = computed(() => [['photos', `${least.value}–${limit} files`], ['clock', duration.value], ['square', '16:9 landscape'],
+const details = computed(() => [['photos', `${least.value}–${limit} files`], ['clock', duration.value], ['square', FORMATS[orientation.value]],
   withAudio.value ? ['music', track.value?.tempo ? `${track.value.tempo} BPM soundtrack` : 'Your soundtrack'] : builtInSound.value ? ['music', 'Intro sound'] : ['silent', 'No audio']])
 let controller
 
@@ -127,6 +133,7 @@ async function create() {
   try {
     const film = await render(items.value.map(item => item.file), year.value, template.value, {
       signal: controller.signal,
+      orientation: orientation.value,
       track: withAudio.value ? { ...track.value, every: beatEvery.value } : undefined,
       report: text => { stage.value = text },
     })
@@ -157,8 +164,8 @@ onBeforeUnmount(() => {
     <input ref="songInput" type="file" :accept="AUDIO.join(',')" hidden @change="chooseSong($event.target.files)">
     <template v-if="result">
       <h1>Your <em>{{ year }} recap</em></h1>
-      <video class="result" :src="result" controls playsinline loop preload="auto"></video>
-      <p class="export">{{ withAudio ? '1920 × 1080 MP4 · Cut to your soundtrack' : builtInSound ? '1920 × 1080 MP4 · With intro sound' : '1920 × 1080 MP4 · Silent · Ready for your own music' }}</p>
+      <video class="result" :class="orientation" :src="result" controls playsinline loop preload="auto"></video>
+      <p class="export">{{ size }} MP4 · {{ withAudio ? 'Cut to your soundtrack' : builtInSound ? 'With intro sound' : 'Silent · Ready for your own music' }}</p>
       <div class="actions">
         <button class="plain" @click="edit">Edit files</button>
         <a class="primary" :href="result" :download="`recap-${year}.mp4`"><Icon name="download"/>Download MP4</a>
@@ -172,6 +179,12 @@ onBeforeUnmount(() => {
         <select v-model="template" aria-label="Template" :disabled="busy" @change="error = ''">
           <option v-for="t in TEMPLATES" :key="t.id" :value="t.id">{{ t.label }}</option>
         </select>
+        <template v-if="choices.length > 1">
+          Format
+          <select :value="orientation" aria-label="Format" :disabled="busy" @change="chosenOrientation = $event.target.value">
+            <option v-for="o in choices" :key="o" :value="o">{{ FORMATS[o] }}</option>
+          </select>
+        </template>
       </p>
       <section class="panel" :class="{ dragging }" @dragover.prevent="dragging = !busy"
                @dragleave.self="dragging = false" @drop.prevent="select($event.dataTransfer.files)">
@@ -244,11 +257,11 @@ onBeforeUnmount(() => {
       <button class="dismiss" aria-label="Close" @click="help.close()"><Icon name="close"/></button>
       <h2 id="help-title">How it works</h2>
       <h3>Choose your moments</h3>
-      <p>Mix photos and videos up to 512 MB total. Each shot is zoomed and center-cropped to fill 16:9. Short videos loop.</p>
+      <p>Mix photos and videos up to 512 MB total. Each shot is zoomed and center-cropped to fill the frame: 16:9, or 9:16 for the nested zooms. Short videos loop.</p>
       <h3>Set the order and year</h3>
-      <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look. Beat sync takes 2–15 files plus a song or video, uses up to 30 seconds of its audio and cuts on the beat. Netflix plays the intro, then your first four files become profiles, the fifth is the title page and the rest play as the episode.</p>
+      <p>Choose 8–15 files. The collage starts with the background. Both zooms show the year on the left. Choose smooth for continuous motion or reference for a stepped look, in 16:9 landscape or 9:16 portrait. Beat sync takes 2–15 files plus a song or video, uses up to 30 seconds of its audio and cuts on the beat. Netflix plays the intro, then your first four files become profiles, the fifth is the title page and the rest play as the episode.</p>
       <h3>Create and save</h3>
-      <p>Preview the result, then download the 1920 × 1080 MP4. Beat sync films include the soundtrack and Netflix keeps its intro sound; the others are silent so you can add your own music later.</p>
+      <p>Preview the result, then download the MP4: 1920 × 1080, or 1080 × 1920 in portrait. Beat sync films include the soundtrack and Netflix keeps its intro sound; the others are silent so you can add your own music later.</p>
       <button class="primary" @click="help.close()">Got it</button>
     </article>
   </dialog>

@@ -2,7 +2,7 @@
 // Each template lives in its own file under ./templates and is listed below.
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeVideo, getFirstEncodableAudioCodec } from 'mediabunny'
 import { loadFont } from './common.js'
-import { FPS, HEIGHT as H, InvalidMedia, WIDTH as W, surface } from './media.js'
+import { FPS, InvalidMedia, SIZES, surface } from './media.js'
 import beatSync from './templates/beat-sync.js'
 import collage from './templates/collage.js'
 import zoom from './templates/zoom.js'
@@ -20,6 +20,10 @@ const find = id => TEMPLATES.find(t => t.id === id)
 
 export const minFiles = id => find(id).minFiles ?? 8
 
+// Orientations a template can render; the first is its default.
+export const orientations = id => find(id).orientations ?? ['landscape']
+export { SIZES }
+
 export function frameCount(count, id, track) {
   return find(id).frameCount(count, track)
 }
@@ -27,9 +31,13 @@ export function frameCount(count, id, track) {
 // Renders the film and returns it as an MP4 blob.
 // report(text) receives progress messages; signal can abort the render.
 // track ({ buffer, duration, beats }) is the soundtrack for templates with audio.
-export async function render(files, year, id, { report = () => {}, signal, track } = {}) {
+// orientation ('landscape' or 'portrait') must be one the template supports.
+export async function render(files, year, id, { report = () => {}, signal, track, orientation } = {}) {
   const template = find(id)
   if (!template) throw new InvalidMedia('Choose a valid template.')
+  orientation ??= orientations(id)[0]
+  if (!orientations(id).includes(orientation)) throw new InvalidMedia('This template cannot render that format.')
+  const [W, H] = SIZES[orientation]
   const least = template.minFiles ?? 8
   if (files.length < least || files.length > MAX_FILES) throw new InvalidMedia(`Choose ${least} to ${MAX_FILES} photos or videos.`)
   if (template.audio && !track) throw new InvalidMedia('Choose a song or video for the soundtrack.')

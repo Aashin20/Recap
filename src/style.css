@@ -89,6 +89,7 @@ select { margin-left: 5px; padding: 7px 25px 7px 11px; border: 1px solid #545654
 @keyframes spin { to { transform: rotate(360deg) } }
 [role=alert] { padding: 17px 8px 0; color: #ff9b88; font-weight: 550 }
 .result { display: block; background: #111212; width: 100%; aspect-ratio: 16/9; margin: 24px auto 14px; border-radius: 12px }
+.result.portrait { aspect-ratio: 9/16; width: auto; height: min(70vh, 720px); max-width: 100% }
 .export { font-size: .9rem; color: var(--muted); margin: 0 auto 22px }
 main > .actions { justify-content: center; gap: 24px }
 .restart { margin-top: 22px; font-size: .875rem }

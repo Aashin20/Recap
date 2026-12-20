@@ -1,6 +1,6 @@
 // Helpers shared by every template: the title font, captions, insets and file opening.
 import fontUrl from './assets/DMSans.ttf?url'
-import { HEIGHT as H, Source, WIDTH as W } from './media.js'
+import { SIZES, Source } from './media.js'
 
 let fontReady
 export function loadFont() {
@@ -11,6 +11,7 @@ export function loadFont() {
 
 export class Caption {
   constructor(context, text, size, weight, x = null) {
+    const { width: W, height: H } = context.canvas
     this.text = text
     this.font = `${weight} ${size}px "Recap Render"`
     context.save()
@@ -37,19 +38,20 @@ export class Caption {
   }
 }
 
-// Place a hard-edged moving 16:9 window, clipping at the canvas edges.
+// Place a hard-edged moving window shaped like the canvas, clipping at its edges.
 export function inset(context, image, cx, cy, width) {
+  const { width: W, height: H } = context.canvas
   const w = Math.max(1, Math.round(width * W))
   const h = Math.max(1, Math.round(width * H))
   context.drawImage(image, Math.round(cx * W - w / 2), Math.round(cy * H - h / 2), w, h)
 }
 
-export async function open(files, seconds, thumbnail, report) {
+export async function open(files, seconds, thumbnail, report, size = SIZES.landscape) {
   const sources = []
   try {
     for (const [i, file] of files.entries()) {
       report(`Reading files… ${i + 1}/${files.length}`)
-      sources.push(await Source.open(file, i + 1, seconds, thumbnail(i)))
+      sources.push(await Source.open(file, i + 1, seconds, thumbnail(i), size))
     }
     return sources
   } catch (error) {
