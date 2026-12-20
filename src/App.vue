@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import Icon from './Icon.vue'
 import MediaArt from './MediaArt.vue'
-import { InvalidMedia, MAX_FILES, frameCount, render } from './renderer/film.js'
+import { InvalidMedia, MAX_FILES, TEMPLATES, frameCount, render } from './renderer/film.js'
 
 const input = ref(null)
 const help = ref(null)
@@ -14,8 +14,8 @@ const result = ref('')
 const busy = ref(false)
 const stage = ref('')
 const error = ref('')
-const template = ref('collage')
-const collage = computed(() => template.value === 'collage')
+const template = ref(TEMPLATES[0].id)
+const hint = computed(() => TEMPLATES.find(t => t.id === template.value).hint)
 const limit = MAX_FILES
 const remaining = computed(() => limit - items.value.length)
 const ready = computed(() => items.value.length >= 8 && items.value.length <= limit)
@@ -121,9 +121,7 @@ onBeforeUnmount(() => {
       <h1>Your year in <em>motion.</em></h1>
       <p class="subtitle">Template
         <select v-model="template" aria-label="Template" :disabled="busy" @change="error = ''">
-          <option value="collage">What a year! — Collage</option>
-          <option value="zoom">Year — Nested zoom (smooth)</option>
-          <option value="zoom_stepped">Year — Nested zoom (reference)</option>
+          <option v-for="t in TEMPLATES" :key="t.id" :value="t.id">{{ t.label }}</option>
         </select>
       </p>
       <section class="panel" :class="{ dragging }" @dragover.prevent="dragging = !busy"
@@ -148,7 +146,7 @@ onBeforeUnmount(() => {
               </select>
             </label>
           </div>
-          <p class="hint">{{ collage ? 'The first file is the background. Each additional file fills a window.' : template === 'zoom_stepped' ? 'Stepped motion at about 7 frames per second. Use 9 files to match the reference length.' : 'Each shot shrinks smoothly into the next.' }}</p>
+          <p class="hint">{{ hint }}</p>
           <div class="grid">
             <div v-for="(item, index) in items" :key="item.url" class="tile" :title="item.file.name">
               <video v-if="item.video" :src="item.url + '#t=0.05'" muted playsinline preload="metadata"></video>

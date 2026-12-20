@@ -21,6 +21,8 @@ Choose the template, arrange the files and select **Create recap**. Download the
 
 All three templates accept 8–15 files.
 
+Each template is one self-contained file in `src/renderer/templates`. To add one, create a file there that exports `{ id, label, hint, frameCount(count), draw(context, files, year, report) }` and add it to `TEMPLATES` in `src/renderer/film.js`.
+
 - **What a year!** lasts 7.9 seconds. The first file is the full-screen background. The rest fill outward-moving windows.
 - **Nested zoom (smooth)** keeps continuous motion with the year fixed on the left. Eight or nine files last 6.6 seconds. Additional files extend the sequence by about 0.87 seconds each.
 - **Nested zoom (reference)** holds six poses per pullback for about seven visual updates per second. Nine files match the 6.6-second reference.
