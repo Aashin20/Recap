@@ -72,6 +72,7 @@ h2 { font-size: 1.44rem; line-height: 1.25; letter-spacing: -.04em; font-weight:
 select { margin-left: 5px; padding: 7px 25px 7px 11px; border: 1px solid #545654; border-radius: 9px; color: #fafafa; appearance: none;
   background: #262827 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24'%3E%3Cpath d='m5 9 7 7 7-7' fill='none' stroke='%23c4c6c5' stroke-width='2'/%3E%3C/svg%3E") right 8px center no-repeat; }
 .hint { text-align: left }
+.settings { flex-wrap: wrap; justify-content: flex-start }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin: 20px 0 24px }
 .tile, .empty { aspect-ratio: 1; position: relative; border-radius: 12px; overflow: hidden; color: white; background: #111212 }
 .empty { border: 1.5px dashed #515550; background: #202121; color: #b9bcb9 }
@@ -89,6 +90,7 @@ select { margin-left: 5px; padding: 7px 25px 7px 11px; border: 1px solid #545654
 @keyframes spin { to { transform: rotate(360deg) } }
 [role=alert] { padding: 17px 8px 0; color: #ff9b88; font-weight: 550 }
 .result { display: block; background: #111212; width: 100%; aspect-ratio: 16/9; margin: 24px auto 14px; border-radius: 12px }
+.result.portrait { aspect-ratio: 9/16; width: auto; height: min(70vh, 720px); max-width: 100% }
 .export { font-size: .9rem; color: var(--muted); margin: 0 auto 22px }
 main > .actions { justify-content: center; gap: 24px }
 .restart { margin-top: 22px; font-size: .875rem }

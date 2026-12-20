@@ -1,10 +1,12 @@
-// Center-crop each file to 16:9. Video frames are decoded on demand at 30 fps.
+// Center-crop each file to the film's frame (16:9 by default). Video frames are decoded on demand at 30 fps.
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from 'mediabunny'
 import Pica from 'pica'
 
 export const FPS = 60
 export const WIDTH = 1920
 export const HEIGHT = 1080
+// Frame size for each orientation a template can render.
+export const SIZES = { landscape: [WIDTH, HEIGHT], portrait: [HEIGHT, WIDTH] }
 export const PHOTOS = ['.jpg', '.jpeg', '.png', '.webp']
 export const VIDEOS = ['.mp4', '.mov', '.webm', '.m4v']
 
@@ -20,7 +22,7 @@ export function surface(width, height) {
 }
 
 let resizer
-// Center-crop to 16:9, then resample with Lanczos3 like the original Pillow renderer.
+// Center-crop to the target size, then resample with Lanczos3 like the original Pillow renderer.
 // Canvas drawImage scaling is noticeably softer.
 async function photo(file, width, height) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -56,9 +58,10 @@ async function photo(file, width, height) {
 
 export class Source {
   // seconds: how much of a video is used before it loops.
-  static async open(file, position, seconds, thumbnail = false) {
+  // size: the full-resolution [width, height] the file is cropped to.
+  static async open(file, position, seconds, thumbnail = false, size = SIZES.landscape) {
     const source = new Source(position)
-    const [width, height] = thumbnail ? [640, 360] : [WIDTH, HEIGHT]
+    const [width, height] = thumbnail ? [640, 360] : size
     try {
       const type = extension(file.name)
       if (PHOTOS.includes(type)) {

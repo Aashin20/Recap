@@ -1,15 +1,24 @@
-// Binge — a streaming-service style intro: wordmark zoom into light streaks, a profile
+// Netflix — a streaming-service style recap: the intro clip from src/assets, a profile
 // picker, a hero title page and a playback screen cycling through the remaining shots.
-// The wordmark, copy and artwork are original; no third-party logo is drawn.
 import { open } from '../common.js'
-import { FPS, HEIGHT as H, WIDTH as W } from '../media.js'
+import { FPS, HEIGHT as H, Source, WIDTH as W } from '../media.js'
+import introUrl from '../../assets/netflix_intro.mp4?url'
+import { decode } from '../beats.js'
+
+let introBlob
+async function introFile() {
+  introBlob ??= await (await fetch(introUrl)).blob()
+  return new File([introBlob], 'netflix_intro.mp4', { type: 'video/mp4' })
+}
 
 const FONT = '"Recap Render"'
 const RED = '#f03a47'
-const MARK = 'BINGE'
+const MARK = 'NETFLIX'
 const NAMES = ['Highlights', 'Friends', 'Adventures', 'Favorites']
 // Scene lengths in frames.
-const INTRO = Math.round(3.8 * FPS)
+// The intro clip is 4.0 s long.
+const INTRO_SECONDS = 4
+const INTRO = Math.round(INTRO_SECONDS * FPS)
 const PROFILES = Math.round(4.8 * FPS)
 const HERO = Math.round(3.0 * FPS)
 const SHOT = Math.round(1.2 * FPS)
@@ -25,25 +34,9 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const span = (t, a, b) => clamp((t - a) / (b - a))
 const outCubic = x => 1 - (1 - x) ** 3
 const inOutCubic = x => x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2
-const inExpo = x => x <= 0 ? 0 : 2 ** (10 * x - 10)
 const mix = (a, b, x) => a + (b - a) * x
 
-function random(seed) {
-  return () => {
-    seed = (seed + 0x6D2B79F5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
-const PALETTE = ['#ff2a2a', '#c3091a', '#ff6a3d', '#ff9a8a', '#ffffff', '#ff4f9a', '#2f6bff', '#1fa8ff', '#6fd3ff']
-const STREAKS = (() => {
-  const r = random(2026)
-  return Array.from({ length: 70 }, () => ({
-    x: r(), w: 4 + r() ** 2 * 46, color: PALETTE[Math.floor(r() * PALETTE.length)], alpha: .35 + r() * .65,
-  }))
-})()
 
 // Draw a 16:9 frame cropped to fill the rectangle, optionally zoomed about its center.
 function cover(context, image, x, y, w, h, zoom = 1) {
@@ -81,22 +74,6 @@ function cursor(context, x, y, press = 0) {
   context.restore()
 }
 
-function wordmark(context, cx, cy, size, alpha = 1) {
-  context.save()
-  context.globalAlpha = alpha
-  context.font = `900 ${size}px ${FONT}`
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  const g = context.createLinearGradient(0, cy - size / 2, 0, cy + size / 2)
-  g.addColorStop(0, '#ff4a4a')
-  g.addColorStop(.55, RED)
-  g.addColorStop(1, '#8e0710')
-  context.fillStyle = g
-  context.shadowColor = 'rgba(240,58,71,.45)'
-  context.shadowBlur = size * .25
-  context.fillText(MARK, cx, cy)
-  context.restore()
-}
 
 function black(context, alpha = 1) {
   if (alpha <= 0) return
@@ -107,47 +84,6 @@ function black(context, alpha = 1) {
   context.restore()
 }
 
-function intro(context, s) {
-  black(context)
-  // Wordmark settles in, then the camera rushes through it.
-  const zoom = s < 1.9 ? mix(.86, 1, outCubic(span(s, .25, 1))) * mix(1, 1.08, span(s, 1, 1.9))
-    : 1.08 * (1 + 13 * inExpo(span(s, 1.9, 2.5)))
-  const alpha = span(s, .25, .8) * (1 - span(s, 2.15, 2.45))
-  if (alpha > 0) {
-    context.save()
-    context.translate(W / 2, H / 2)
-    context.scale(zoom, zoom * (1 + 1.5 * inExpo(span(s, 1.9, 2.5))))
-    // Rush through the first stroke of the wordmark rather than its middle.
-    context.font = `900 230px ${FONT}`
-    const lead = context.measureText(MARK[0]).width
-    const offset = context.measureText(MARK).width / 2 - lead - context.measureText(MARK[1]).width / 2
-    wordmark(context, offset * inOutCubic(span(s, 1.6, 2.1)), 0, 230, alpha)
-    context.restore()
-  }
-  // Light streaks burst out of the center and spread across the frame.
-  const strength = span(s, 2.05, 2.4) * (1 - span(s, 3.1, 3.7))
-  if (strength <= 0) return
-  const spread = outCubic(span(s, 2.05, 3.2))
-  context.save()
-  context.globalCompositeOperation = 'lighter'
-  for (const k of STREAKS) {
-    const x = W / 2 + (k.x - .5) * W * (.06 + 1.15 * spread)
-    const w = k.w * (.25 + spread)
-    context.globalAlpha = k.alpha * strength
-    context.fillStyle = k.color
-    context.fillRect(x - w / 2, 0, w, H)
-    context.globalAlpha = k.alpha * strength * .35
-    context.fillRect(x - w * 1.5, 0, w * 3, H)
-  }
-  context.restore()
-  for (const [y0, y1] of [[0, H * .3], [H, H * .7]]) {
-    const g = context.createLinearGradient(0, y0, 0, y1)
-    g.addColorStop(0, '#000')
-    g.addColorStop(1, 'rgba(0,0,0,0)')
-    context.fillStyle = g
-    context.fillRect(0, Math.min(y0, y1), W, H * .3)
-  }
-}
 
 async function profiles(context, s, sources, year) {
   black(context)
@@ -387,19 +323,27 @@ async function playback(context, s, sources, year, total) {
 
 export default {
   id: 'binge',
-  label: 'Binge — Streaming intro',
-  hint: 'A streaming-style opener: logo burst, profile pick, title page, then your shots play like an episode.',
+  label: 'Netflix — Streaming intro',
+  hint: 'Opens with the Netflix intro, then a profile pick and title page, then your shots play like an episode.',
 
   frameCount: length,
 
+  // The intro clip's own sound plays over its first seconds; the rest is silent.
+  async soundtrack() {
+    const buffer = await decode(await introFile())
+    return { buffer, duration: buffer.duration }
+  },
+
   async* draw(context, files, year, report) {
     const sources = await open(files, 3.2, i => i < 4, report)
+    let clip
     try {
+      clip = await Source.open(await introFile(), 0, INTRO_SECONDS)
       const shots = Math.max(1, sources.length - FIRST_SHOT)
       const play = (shots * SHOT + END) / FPS
       const total = length(files.length)
       for (let f = 0; f < total; f++) {
-        if (f < INTRO) intro(context, f / FPS)
+        if (f < INTRO) context.drawImage(await clip.read(f / FPS), 0, 0, W, H)
         else if (f < INTRO + PROFILES) await profiles(context, (f - INTRO) / FPS, sources, year)
         else if (f < INTRO + PROFILES + HERO) await hero(context, (f - INTRO - PROFILES) / FPS, sources, year)
         else {
@@ -410,6 +354,7 @@ export default {
         yield 1
       }
     } finally {
+      clip?.close()
       sources.forEach(source => source.close())
     }
   },

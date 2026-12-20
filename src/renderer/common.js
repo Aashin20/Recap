@@ -1,6 +1,6 @@
 // Helpers shared by every template: the title font, captions, insets and file opening.
 import fontUrl from './assets/DMSans.ttf?url'
-import { HEIGHT as H, Source, WIDTH as W } from './media.js'
+import { SIZES, Source } from './media.js'
 
 let fontReady
 export function loadFont() {
@@ -10,6 +10,8 @@ export function loadFont() {
 }
 
 export class Caption {
+  constructor(context, text, size, weight, x = null) {
+    const { width: W, height: H } = context.canvas
   constructor(context, text, size, weight, x = null, canvasWidth = W, canvasHeight = H) {
     this.text = text
     this.font = `${weight} ${size}px "Recap Render"`
@@ -37,6 +39,12 @@ export class Caption {
   }
 }
 
+// Place a hard-edged moving window shaped like the canvas, clipping at its edges.
+export function inset(context, image, cx, cy, width) {
+  const { width: W, height: H } = context.canvas
+  const w = Math.max(1, Math.round(width * W))
+  const h = Math.max(1, Math.round(width * H))
+  context.drawImage(image, Math.round(cx * W - w / 2), Math.round(cy * H - h / 2), w, h)
 // Place a hard-edged moving 16:9 window, clipping at the canvas edges.
 export function inset(context, image, cx, cy, width, height = null, canvasWidth = W, canvasHeight = H) {
   const w = Math.max(1, Math.round(width * canvasWidth))
@@ -50,16 +58,30 @@ export function inset(context, image, cx, cy, width, height = null, canvasWidth 
   )
 }
 
-export async function open(files, seconds, thumbnail, report) {
+export async function open(files, seconds, thumbnail, report, size = SIZES.landscape) {
   const sources = []
   try {
     for (const [i, file] of files.entries()) {
       report(`Reading files… ${i + 1}/${files.length}`)
-      sources.push(await Source.open(file, i + 1, seconds, thumbnail(i)))
+      sources.push(await Source.open(file, i + 1, seconds, thumbnail(i), size))
     }
     return sources
   } catch (error) {
     sources.forEach(source => source.close())
     throw error
   }
+}
+
+// `count` start times on every Nth beat (track.every) of a soundtrack, at least `gap` seconds apart.
+// Past the song's last beat they continue at the same spacing.
+export function onBeats(track, count, gap = .3) {
+  const every = Math.max(1, track.every ?? 1)
+  const starts = []
+  for (const [i, t] of track.beats.entries()) {
+    if (starts.length === count) break
+    if (i % every === 0 && t - (starts.at(-1) ?? -Infinity) >= gap) starts.push(t)
+  }
+  const step = Math.max(gap, every * (track.tempo ? 60 / track.tempo : .5))
+  while (starts.length < count) starts.push((starts.at(-1) ?? 0) + step)
+  return starts
 }
